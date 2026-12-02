@@ -1,8 +1,12 @@
-﻿# SafePay
+# SafePay
 
 **Confirmation of Payee for stablecoin payments on the QDay testnet.**
 
 Built solo by Limo Chebon for the Aevum Builder Challenge #1 (Confirmation of Payee track).
+
+**Live demo:** https://safepay-kappa-eight.vercel.app/ (read-only, no sign-in needed, QDay testnet)
+
+**Source:** https://github.com/Augustinolimo/safepay
 
 ## The problem
 
