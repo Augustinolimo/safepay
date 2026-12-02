@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/rpc", "destination": "https://rpc-test.qday.info" }
+  ]
+}

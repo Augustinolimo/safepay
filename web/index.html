@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafePay</title>
+<meta name="description" content="Confirmation of Payee for stablecoin payments on the QDay testnet.">
+<style>
+:root{--bg:#0b0b0d;--panel:#141417;--line:#26262b;--fg:#f4f4f5;--mute:#a1a1aa;--accent:#ff6a00;--ok:#22c55e;--okbg:#0f2a1a;--warn:#f59e0b;--warnbg:#2a1f0a;--bad:#ef4444;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+.mark{font-weight:700;font-size:20px;letter-spacing:.2px}.mark b{color:var(--accent)}
+.pill{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.hero{padding:44px 0 20px}
+.eyebrow{margin:0 0 10px;color:var(--accent);font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+h1{margin:0 0 14px;font-size:clamp(28px,6vw,42px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:60ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:16px 0}
+h2{margin:0 0 12px;font-size:18px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1 1 220px;min-width:0;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{background:var(--accent);color:#111;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.hint{color:var(--mute);font-size:14px;margin:10px 0 0}
+.hint button.link{background:none;color:var(--accent);padding:0;font-weight:600;text-decoration:underline}
+#result{margin-top:16px;border-radius:12px;padding:16px;border:1px solid}
+#result.ok{background:var(--okbg);border-color:#1d6b3a}
+#result.none{background:var(--warnbg);border-color:#7a5410}
+#result.err{background:#2a1010;border-color:#7a1f1f}
+.badge{display:inline-block;background:var(--ok);color:#06210f;font-weight:700;font-size:14px;border-radius:99px;padding:4px 12px}
+.badge small{font-weight:600;opacity:.8}
+.label{color:var(--mute);font-size:13px;margin:12px 0 2px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+a{color:var(--accent)}
+.note{color:var(--mute);font-size:14px;margin:12px 0 0}
+ol.txs{list-style:none;margin:12px 0 0;padding:0}
+ol.txs li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:2px}
+.dot.ok{background:var(--ok);border-color:var(--ok);color:#06210f}
+.dot.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.body{min-width:0;flex:1}
+.body .t{font-weight:600}
+.body .s{color:var(--mute);font-size:14px}
+.sum{font-weight:600}
+.steps{margin:0;padding-left:20px;color:var(--mute)}.steps li{margin:6px 0}.steps b{color:var(--fg)}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 16px}
+dt{color:var(--mute)}dd{margin:0;min-width:0}
+footer{padding:20px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:480px){dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="mark">Safe<b>Pay</b></div><span class="pill">QDay testnet &#183; chain 44005</span></div></header>
+<main class="wrap">
+<section class="hero">
+<p class="eyebrow">Confirmation of Payee for stablecoin</p>
+<h1>Check who you are paying before the money moves.</h1>
+<p class="lede">Type a payee name. SafePay reads the on-chain registry and shows the wallet that name belongs to, so you pay a name you checked, not an address you copied. Every payment waits in escrow for a short cancel window.</p>
+</section>
+
+<section class="card">
+<h2>Check a payee</h2>
+<form id="f" autocomplete="off">
+<input id="name" aria-label="Payee name" placeholder="Payee name" maxlength="64" spellcheck="false">
+<button id="go" type="submit">Check payee</button>
+</form>
+<p class="hint" id="hint">Names are exact: capital letters and spaces matter.</p>
+<div id="result" hidden></div>
+</section>
+
+<section class="card">
+<h2>Live test on QDay</h2>
+<p class="note" style="margin-top:0">These seven transactions ran the full flow on the QDay testnet. This page reads each one from the chain when it loads.</p>
+<p class="sum" id="sum">Checking the chain&#8230;</p>
+<ol class="txs" id="txs"></ol>
+</section>
+
+<section class="card">
+<h2>How it works</h2>
+<ol class="steps">
+<li><b>Register.</b> A payee claims a name for their own wallet.</li>
+<li><b>Look up.</b> The sender checks the name and sees the wallet it points to.</li>
+<li><b>Pay into escrow.</b> The money is held for a short cancel window. The sender can cancel and get it back; after the window the payee withdraws.</li>
+</ol>
+<p class="note">There is no admin key. Nobody can move the funds except the sender (cancel) and the payee (withdraw).</p>
+</section>
+
+<section class="card">
+<h2>Contracts</h2>
+<dl id="contracts"></dl>
+<p class="note" id="codecheck"></p>
+</section>
+
+<section class="card">
+<h2>About the badge</h2>
+<p class="note" style="margin-top:0">The green &#8220;Verified by Lattice&#8221; badge is a demonstration of how a wallet app could show a confirmed payee. It means only that the name is registered on-chain to the wallet shown. It is not a certification, and this prototype has not been audited. Testnet only: do not use real money.</p>
+</section>
+</main>
+<footer><div class="wrap">SafePay &#183; built solo by Limo Chebon for the Aevum Builder Challenge #1 &#183; <a id="repo" target="_blank" rel="noopener">Source code (MIT)</a></div></footer>
+
+<script>
+"use strict";
+var CFG={
+  rpc:['/rpc','https://rpc-test.qday.info'],
+  explorer:'https://explorer-test.qday.info',
+  repo:'https://github.com/Augustinolimo/safepay',
+  registry:'0x3765616D1F56915104A6a4A96d5948b115dFB062',
+  escrow:'0x5dB9cc51fa816cD9FE55a346dE1e2bf7f67ea5bE',
+  token:'0x456569838f1d43009A91ebA4263147Afd7233483'
+};
+var TXS=[
+ ['Fund the payee wallet with gas','0xc3146ecb664cbb411f4a9be003083c67b7366050d50232ea1cf14590b491f511'],
+ ['Payee registers a name','0x6346d47f5ce7c818f022fefa054816794f51226623449bb3516d60382bd81686'],
+ ['Sender approves tUSD8 for the escrow','0xf49bea1389f0911d55251aeac2c521a38da2992ad83cd6ea8b08bd513daa0fe3'],
+ ['Sender deposits to the name (deposit 0)','0x35ff485b34b09bd9bca719f6f9f039492479a6744698e9f178f981bac03309c3'],
+ ['Sender deposits again (deposit 1)','0x2db87cac2b7859379c567a13c6d7298518d60a4d512ba0cf7c757e937ef48bfa'],
+ ['Sender cancels deposit 0 and gets it back','0xee1804f62b6dc44cbb025bcd9e03bac99ad772f459b5c1ed9226a97bac59735b'],
+ ['Payee withdraws','0x7a8dca4e65c9c0c4fcde9792894b521781ffa2d22ff4821997f72e6fc042cc3d']
+];
+
+/* ---- keccak-256 (Ethereum) ---- */
+var M64=(1n<<64n)-1n;
+var RC=[0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,0x000000008000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n,0x0000000080000001n,0x8000000080008008n];
+var ROT=(function(){var r=new Array(25).fill(0),x=1,y=0;for(var t=0;t<24;t++){r[x+5*y]=((t+1)*(t+2)/2)%64;var nx=y,ny=(2*x+3*y)%5;x=nx;y=ny}return r})();
+function rotl(v,n){n=BigInt(n);return n===0n?v:((v<<n)|(v>>(64n-n)))&M64}
+function keccakf(s){
+  for(var r=0;r<24;r++){
+    var C=[],D=[],B=new Array(25),x,y;
+    for(x=0;x<5;x++)C[x]=s[x]^s[x+5]^s[x+10]^s[x+15]^s[x+20];
+    for(x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
+    for(x=0;x<5;x++)for(y=0;y<5;y++)s[x+5*y]^=D[x];
+    for(x=0;x<5;x++)for(y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(s[x+5*y],ROT[x+5*y]);
+    for(x=0;x<5;x++)for(y=0;y<5;y++)s[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M64)&B[(x+2)%5+5*y]);
+    s[0]^=RC[r];
+  }
+}
+function keccak(input){
+  var bytes=typeof input==='string'?new TextEncoder().encode(input):input,rate=136;
+  var n=Math.floor(bytes.length/rate)+1,buf=new Uint8Array(n*rate);
+  buf.set(bytes);buf[bytes.length]^=0x01;buf[buf.length-1]^=0x80;
+  var s=new Array(25).fill(0n);
+  for(var o=0;o<buf.length;o+=rate){
+    for(var i=0;i<rate/8;i++){var w=0n;for(var b=7;b>=0;b--)w=(w<<8n)|BigInt(buf[o+i*8+b]);s[i]^=w}
+    keccakf(s);
+  }
+  var out='';
+  for(var j=0;j<4;j++){var lane=s[j];for(var k=0;k<8;k++){out+=Number(lane&0xffn).toString(16).padStart(2,'0');lane>>=8n}}
+  return out;
+}
+
+/* ---- ABI helpers ---- */
+function toHex(u8){var h='';for(var i=0;i<u8.length;i++)h+=u8[i].toString(16).padStart(2,'0');return h}
+function fromHex(h){var a=new Uint8Array(h.length/2);for(var i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a}
+function encodeString(s){
+  var b=new TextEncoder().encode(s),len=b.length.toString(16).padStart(64,'0');
+  var padded=toHex(b).padEnd(Math.ceil(b.length/32)*64,'0');
+  return '0'.repeat(62)+'20'+len+padded;
+}
+function decodeStringAt(data,offsetWord){
+  var off=parseInt(data.substr(offsetWord*64,64),16)*2;
+  var len=parseInt(data.substr(off,64),16);
+  return new TextDecoder().decode(fromHex(data.substr(off+64,len*2)));
+}
+function strip(h){return h.indexOf('0x')===0?h.slice(2):h}
+function money(hexWord){var v=BigInt('0x'+hexWord),w=v/1000000n,f=(v%1000000n).toString().padStart(6,'0').replace(/0+$/,'');return w.toString()+(f?'.'+f:'')+' tUSD8'}
+var SEL_LOOKUP=keccak('lookup(string)').slice(0,8);
+var T_NAME=keccak('NameRegistered(string,address)');
+var T_DEP=keccak('Deposited(uint256,address,address,string,uint256)');
+var T_CAN=keccak('Cancelled(uint256,address,uint256)');
+var T_WD=keccak('Withdrawn(uint256,address,uint256)');
+
+/* ---- JSON-RPC (tries same-origin proxy first, then the node directly) ---- */
+var base=null;
+async function rpc(method,params){
+  var urls=base?[base]:CFG.rpc,err;
+  for(var i=0;i<urls.length;i++){
+    try{
+      var r=await fetch(urls[i],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:method,params:params})});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var j=await r.json();
+      if(j.error)throw new Error(j.error.message||'RPC error');
+      base=urls[i];return j.result;
+    }catch(e){err=e}
+  }
+  throw err;
+}
+
+/* ---- UI ---- */
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function link(href,text){var a=el('a',null,text);a.href=href;a.target='_blank';a.rel='noopener';return a}
+function short(h){return h.slice(0,10)+'\u2026'+h.slice(-8)}
+var ZERO='0'.repeat(40);
+
+async function lookup(name){
+  var res=await rpc('eth_call',[{to:CFG.registry.toLowerCase(),data:'0x'+SEL_LOOKUP+encodeString(name)},'latest']);
+  var addr=strip(res||'0x').slice(-40);
+  return (!addr||addr===ZERO||addr.length<40)?null:'0x'+addr;
+}
+
+function showResult(kind,build){
+  var r=$('result');r.className=kind;r.textContent='';build(r);r.hidden=false;
+}
+
+$('f').addEventListener('submit',async function(ev){
+  ev.preventDefault();
+  var name=$('name').value.trim(),btn=$('go');
+  if(!name){$('name').focus();return}
+  btn.disabled=true;btn.textContent='Checking\u2026';
+  try{
+    var addr=await lookup(name);
+    if(addr){
+      showResult('ok',function(r){
+        var b=el('span','badge','\u2713 Verified by Lattice ');b.appendChild(el('small',null,'\u00b7 DEMO'));r.appendChild(b);
+        r.appendChild(el('div','label','Payee name'));r.appendChild(el('div',null,name));
+        r.appendChild(el('div','label','Pays to this wallet'));
+        var c=el('code',null,addr);r.appendChild(c);
+        var p=el('p','note');p.appendChild(link(CFG.explorer+'/address/'+addr,'See this wallet on the explorer'));r.appendChild(p);
+        r.appendChild(el('p','note','Pay this name through the SafePay escrow and you can still cancel inside the cancel window if something looks wrong.'));
+      });
+    }else{
+      showResult('none',function(r){
+        r.appendChild(el('strong',null,'No payee is registered as \u201c'+name+'\u201d.'));
+        r.appendChild(el('p','note','Do not send money. Ask the payee to register their name, and check the spelling and capital letters.'));
+      });
+    }
+  }catch(e){
+    showResult('err',function(r){
+      r.appendChild(el('strong',null,'Could not reach the QDay testnet.'));
+      r.appendChild(el('p','note','Try again in a moment. ('+e.message+')'));
+    });
+  }
+  btn.disabled=false;btn.textContent='Check payee';
+});
+
+function renderContracts(){
+  var d=$('contracts');
+  [['PayeeRegistry',CFG.registry],['SafePayEscrow',CFG.escrow],['tUSD8 token',CFG.token]].forEach(function(x){
+    d.appendChild(el('dt',null,x[0]));
+    var dd=el('dd');dd.appendChild(link(CFG.explorer+'/address/'+x[1],x[1]));dd.firstChild.className='mono';d.appendChild(dd);
+  });
+  $('repo').href=CFG.repo;
+}
+
+async function describe(rcpt){
+  var out=[];
+  (rcpt.logs||[]).forEach(function(l){
+    var t0=strip(l.topics&&l.topics[0]||''),d=strip(l.data||'');
+    try{
+      if(t0===T_NAME)out.push('Name registered: \u201c'+decodeStringAt(d,0)+'\u201d');
+      else if(t0===T_DEP)out.push('Deposit of '+money(d.substr(64,64))+' to \u201c'+decodeStringAt(d,0)+'\u201d');
+      else if(t0===T_CAN)out.push('Cancelled, '+money(d.substr(0,64))+' returned to the sender');
+      else if(t0===T_WD)out.push('Withdrawn: '+money(d.substr(0,64))+' paid to the payee');
+    }catch(e){}
+  });
+  return out;
+}
+
+async function verifyTxs(){
+  var list=$('txs'),ok=0,rows=[],example=null;
+  TXS.forEach(function(t,i){
+    var li=el('li'),dot=el('span','dot',String(i+1)),b=el('div','body');
+    b.appendChild(el('div','t',t[0]));
+    var s=el('div','s','checking\u2026');b.appendChild(s);
+    var a=link(CFG.explorer+'/tx/'+t[1],short(t[1]));a.className='mono';
+    var line=el('div','s');line.appendChild(a);b.appendChild(line);
+    li.appendChild(dot);li.appendChild(b);list.appendChild(li);
+    rows.push({dot:dot,s:s,hash:t[1]});
+  });
+  await Promise.all(rows.map(async function(r){
+    try{
+      var rc=await rpc('eth_getTransactionReceipt',[r.hash]);
+      if(rc&&rc.status==='0x1'){
+        ok++;r.dot.className='dot ok';r.dot.textContent='\u2713';
+        var info=await describe(rc);
+        r.s.textContent='Confirmed in block '+parseInt(rc.blockNumber,16)+(info.length?' \u00b7 '+info.join(' \u00b7 '):'');
+        (rc.logs||[]).forEach(function(l){
+          if(strip(l.topics&&l.topics[0]||'')===T_NAME&&!example){try{example=decodeStringAt(strip(l.data),0)}catch(e){}}
+        });
+      }else if(rc){r.dot.className='dot bad';r.dot.textContent='!';r.s.textContent='This transaction failed on chain.'}
+      else{r.dot.className='dot bad';r.dot.textContent='?';r.s.textContent='Not found on the chain.'}
+    }catch(e){r.dot.className='dot bad';r.dot.textContent='?';r.s.textContent='Could not read the chain: '+e.message}
+  }));
+  $('sum').textContent=ok+' of '+TXS.length+' transactions confirmed on the QDay testnet.';
+  if(example){
+    var h=$('hint');h.textContent='Try the name used in the live test: ';
+    var b=el('button','link',example);b.type='button';b.addEventListener('click',function(){$('name').value=example;$('f').requestSubmit()});
+    h.appendChild(b);
+  }
+}
+
+async function checkCode(){
+  var n=$('codecheck');
+  try{
+    var codes=await Promise.all([CFG.registry,CFG.escrow].map(function(a){return rpc('eth_getCode',[a.toLowerCase(),'latest'])}));
+    var good=codes.every(function(c){return c&&c!=='0x'});
+    n.textContent=good?'Both SafePay contracts have code deployed at these addresses.':'Warning: no contract code was found at one of these addresses.';
+  }catch(e){n.textContent=''}
+}
+
+renderContracts();verifyTxs();checkCode();
+</script>
+</body>
+</html>
