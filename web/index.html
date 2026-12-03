@@ -32,6 +32,7 @@ button:disabled{opacity:.6;cursor:wait}
 #result.none{background:var(--warnbg);border-color:#7a5410}
 #result.err{background:#2a1010;border-color:#7a1f1f}
 .badge{display:inline-block;background:var(--ok);color:#06210f;font-weight:700;font-size:14px;border-radius:99px;padding:4px 12px}
+.badge.reg{background:var(--warn);color:#2a1a00}
 .badge small{font-weight:600;opacity:.8}
 .label{color:var(--mute);font-size:13px;margin:12px 0 2px}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
@@ -86,7 +87,7 @@ footer{padding:20px 0 40px;color:var(--mute);font-size:14px}
 <li><b>Look up.</b> The sender checks the name and sees the wallet it points to.</li>
 <li><b>Pay into escrow.</b> The money is held for a short cancel window. The sender can cancel and get it back; after the window the payee withdraws.</li>
 </ol>
-<p class="note">There is no admin key. Nobody can move the funds except the sender (cancel) and the payee (withdraw).</p>
+<p class="note">The escrow has no admin key. Nobody can move the funds except the sender (cancel) and the payee (withdraw).</p>
 </section>
 
 <section class="card">
@@ -96,8 +97,8 @@ footer{padding:20px 0 40px;color:var(--mute);font-size:14px}
 </section>
 
 <section class="card">
-<h2>About the badge</h2>
-<p class="note" style="margin-top:0">The green &#8220;Verified by Lattice&#8221; badge is a demonstration of how a wallet app could show a confirmed payee. It means only that the name is registered on-chain to the wallet shown. It is not a certification, and this prototype has not been audited. Testnet only: do not use real money.</p>
+<h2>About the badges</h2>
+<p class="note" style="margin-top:0"><b>Name registered</b> means only that the name points to the wallet shown. <b>Identity verified by Lattice</b> means the Lattice verifier wallet has recorded an attestation for that name and wallet, which it can revoke. This is a demonstration using a sample business. It is not a certification or a real KYC check, and the prototype has not been audited. Testnet only: do not use real money.</p>
 </section>
 </main>
 <footer><div class="wrap">SafePay &#183; built solo by Limo Chebon for the Aevum Builder Challenge #1 &#183; <a id="repo" target="_blank" rel="noopener">Source code (MIT)</a></div></footer>
@@ -110,7 +111,8 @@ var CFG={
   repo:'https://github.com/Augustinolimo/safepay',
   registry:'0x3765616D1F56915104A6a4A96d5948b115dFB062',
   escrow:'0x5dB9cc51fa816cD9FE55a346dE1e2bf7f67ea5bE',
-  token:'0x456569838f1d43009A91ebA4263147Afd7233483'
+  token:'0x456569838f1d43009A91ebA4263147Afd7233483',
+  attestation:'' /* paste the LatticeAttestation address here after deploying */
 };
 var TXS=[
  ['Fund the payee wallet with gas','0xc3146ecb664cbb411f4a9be003083c67b7366050d50232ea1cf14590b491f511'],
@@ -168,6 +170,7 @@ function decodeStringAt(data,offsetWord){
 function strip(h){return h.indexOf('0x')===0?h.slice(2):h}
 function money(hexWord){var v=BigInt('0x'+hexWord),w=v/1000000n,f=(v%1000000n).toString().padStart(6,'0').replace(/0+$/,'');return w.toString()+(f?'.'+f:'')+' tUSD8'}
 var SEL_LOOKUP=keccak('lookup(string)').slice(0,8);
+var SEL_STATUS=keccak('statusOf(string)').slice(0,8);
 var T_NAME=keccak('NameRegistered(string,address)');
 var T_DEP=keccak('Deposited(uint256,address,address,string,uint256)');
 var T_CAN=keccak('Cancelled(uint256,address,uint256)');
@@ -202,6 +205,18 @@ async function lookup(name){
   return (!addr||addr===ZERO||addr.length<40)?null:'0x'+addr;
 }
 
+/* Returns 'verified', 'revoked', 'none' or 'unknown' (could not check). */
+async function latticeStatus(name,addr){
+  if(!CFG.attestation)return 'none';
+  try{
+    var res=strip(await rpc('eth_call',[{to:CFG.attestation.toLowerCase(),data:'0x'+SEL_STATUS+encodeString(name)},'latest']));
+    if(res.length<256)return 'unknown';
+    var state=parseInt(res.substr(0,64),16),wallet='0x'+res.substr(88,40);
+    if(state===2)return 'revoked';
+    return (state===1&&wallet.toLowerCase()===addr.toLowerCase())?'verified':'none';
+  }catch(e){return 'unknown'}
+}
+
 function showResult(kind,build){
   var r=$('result');r.className=kind;r.textContent='';build(r);r.hidden=false;
 }
@@ -214,8 +229,14 @@ $('f').addEventListener('submit',async function(ev){
   try{
     var addr=await lookup(name);
     if(addr){
-      showResult('ok',function(r){
-        var b=el('span','badge','\u2713 Verified by Lattice ');b.appendChild(el('small',null,'\u00b7 DEMO'));r.appendChild(b);
+      var st=await latticeStatus(name,addr),good=st==='verified';
+      showResult(good?'ok':'none',function(r){
+        var b=el('span',good?'badge':'badge reg',good?'\u2713 Identity verified by Lattice ':'Name registered \u00b7 identity not verified');
+        if(good)b.appendChild(el('small',null,'\u00b7 DEMO'));
+        r.appendChild(b);
+        if(st==='revoked')r.appendChild(el('p','note','Lattice has revoked its verification of this name. Do not pay until you have checked with the payee.'));
+        else if(st==='unknown')r.appendChild(el('p','note','The Lattice verification could not be checked just now. Treat this name as not verified.'));
+        else if(!good)r.appendChild(el('p','note','Anyone can register a free name. Confirm who owns this wallet before you pay.'));
         r.appendChild(el('div','label','Payee name'));r.appendChild(el('div',null,name));
         r.appendChild(el('div','label','Pays to this wallet'));
         var c=el('code',null,addr);r.appendChild(c);
@@ -239,7 +260,7 @@ $('f').addEventListener('submit',async function(ev){
 
 function renderContracts(){
   var d=$('contracts');
-  [['PayeeRegistry',CFG.registry],['SafePayEscrow',CFG.escrow],['tUSD8 token',CFG.token]].forEach(function(x){
+  [['PayeeRegistry',CFG.registry],['SafePayEscrow',CFG.escrow],['tUSD8 token',CFG.token]].concat(CFG.attestation?[['LatticeAttestation',CFG.attestation]]:[]).forEach(function(x){
     d.appendChild(el('dt',null,x[0]));
     var dd=el('dd');dd.appendChild(link(CFG.explorer+'/address/'+x[1],x[1]));dd.firstChild.className='mono';d.appendChild(dd);
   });

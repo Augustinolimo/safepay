@@ -18,7 +18,7 @@ On-chain payments go to a 42-character address. Pay one wrong character and the 
 2. **Senders look up the name**, see the wallet it resolves to, and pay that wallet.
 3. **The payment is held in escrow for a short cancel window.** If the sender spots a mistake, they cancel and get the money back. If not, the payee withdraws it.
 
-There is no admin key and no way for anyone to move funds except the sender (cancel) and the payee (withdraw).
+The escrow has no admin key and there is no way for anyone to move funds except the sender (cancel) and the payee (withdraw).
 
 ## Architecture
 
@@ -26,6 +26,7 @@ There is no admin key and no way for anyone to move funds except the sender (can
 |---|---|
 | `PayeeRegistry` | Maps a payee name to a wallet. The payee registers their own name. |
 | `SafePayEscrow` | Holds tUSD8 deposits. The sender can cancel inside a 10-minute window. The payee withdraws after it. No admin. |
+| `LatticeAttestation` | Lets the Lattice verifier wallet mark a registered name as verified, or revoke it. Stores a hash only. Cannot move funds. |
 | `MockTUSD8` | Test token used by the local unit tests only. The live deployment uses the real tUSD8 on QDay. |
 
 Network: QDay testnet (chain ID 44005), RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`. Contracts are compiled for the EVM Shanghai target.
@@ -57,7 +58,7 @@ To deploy or run the live test you need a funded QDay wallet. Set the key with `
 
 - This is a hackathon prototype on a testnet. It has not been audited. Do not use it with real money.
 - Names are first come, first served and there is no dispute process yet.
-- A demo web page with a "Verified by Lattice" badge is planned. It is a demonstration, not a certification.
+- The web page shows two levels: "Name registered" and "Identity verified by Lattice". Verification is a demonstration on a sample business, not a certification or real KYC. It relies on trusting the Lattice verifier wallet.
 
 ## Roadmap
 
